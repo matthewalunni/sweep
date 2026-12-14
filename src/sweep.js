@@ -1,4 +1,4 @@
-// Applies a sweep plan to a real Chrome window, and undoes the last one.
+// Applies a sweep plan to a real Chrome window, previews one, and undoes the last one.
 import { planSweep, BUCKETS } from './logic.js';
 
 const SWEEP_TITLES = new Set(BUCKETS.map((b) => b.title));
@@ -17,12 +17,10 @@ async function visitCountsFor(urls) {
   return counts;
 }
 
-function describe({ closed, grouped, groups }) {
-  const dupes = `Closed ${closed} duplicate${closed === 1 ? '' : 's'}`;
-  return `${dupes} · ${grouped} tab${grouped === 1 ? '' : 's'} in ${groups} group${groups === 1 ? '' : 's'}`;
-}
+// A tab as the popup shows it.
+const brief = (tab) => ({ title: tab.title || tab.url, url: tab.url, favIconUrl: tab.favIconUrl || '' });
 
-export async function sweepWindow(windowId) {
+async function readWindow(windowId) {
   const [tabs, groups] = await Promise.all([
     chrome.tabs.query({ windowId }),
     chrome.tabGroups.query({ windowId }),
@@ -30,15 +28,31 @@ export async function sweepWindow(windowId) {
   const sweepGroupIds = new Set(groups.filter((g) => SWEEP_TITLES.has(g.title)).map((g) => g.id));
   const visitCounts = await visitCountsFor(tabs.map((t) => t.url));
   const plan = planSweep(tabs, { now: Date.now(), visitCounts, sweepGroupIds });
+  return { tabs, sweepGroupIds, plan };
+}
+
+export async function previewWindow(windowId) {
+  const { tabs, plan } = await readWindow(windowId);
+  const byId = new Map(tabs.map((t) => [t.id, t]));
+  const grouped = BUCKETS.reduce((n, b) => n + plan.buckets[b.key].length, 0);
+  return {
+    tabCount: tabs.length,
+    closing: plan.close.map((id) => brief(byId.get(id))),
+    buckets: Object.fromEntries(BUCKETS.map((b) => [b.key, plan.buckets[b.key].length])),
+    grouped,
+    untouched: tabs.length - plan.close.length - grouped,
+  };
+}
+
+export async function sweepWindow(windowId) {
+  const { tabs, sweepGroupIds, plan } = await readWindow(windowId);
 
   // Remember enough to undo: closed pages and the original order of the
   // tabs Sweep is allowed to move (unpinned, not in the user's own groups).
-  const movable = tabs.filter((t) => !t.pinned && (t.groupId === -1 || sweepGroupIds.has(t.groupId)));
   const closedIds = new Set(plan.close);
-  const lastSweep = {
-    windowId,
-    order: movable.map((t) => ({ id: t.id, url: t.url, closed: closedIds.has(t.id) })),
-  };
+  const movable = tabs.filter((t) => !t.pinned && (t.groupId === -1 || sweepGroupIds.has(t.groupId)));
+  const order = movable.map((t) => ({ id: t.id, url: t.url, closed: closedIds.has(t.id) }));
+  const closed = tabs.filter((t) => closedIds.has(t.id)).map(brief);
 
   if (plan.close.length) await chrome.tabs.remove(plan.close);
 
@@ -51,7 +65,6 @@ export async function sweepWindow(windowId) {
   const pinnedCount = tabs.filter((t) => t.pinned).length;
   if (ordered.length) await chrome.tabs.move(ordered, { index: pinnedCount });
 
-  let groupCount = 0;
   for (const bucket of BUCKETS) {
     const tabIds = plan.buckets[bucket.key];
     if (!tabIds.length) continue;
@@ -61,21 +74,21 @@ export async function sweepWindow(windowId) {
       color: bucket.color,
       collapsed: bucket.collapsed,
     });
-    groupCount += 1;
   }
 
-  const summary = describe({ closed: plan.close.length, grouped: ordered.length, groups: groupCount });
-  await chrome.storage.local.set({ lastSweep: { ...lastSweep, summary } });
-  return summary;
+  await chrome.storage.local.set({
+    lastSweep: { windowId, order, closed, grouped: ordered.length, at: Date.now() },
+  });
 }
 
 export async function getLastSweep() {
-  return (await chrome.storage.local.get('lastSweep')).lastSweep ?? null;
+  const last = (await chrome.storage.local.get('lastSweep')).lastSweep;
+  return last?.closed ? last : null; // ignore records saved by v0.1
 }
 
 export async function undoLastSweep() {
   const last = await getLastSweep();
-  if (!last) return 'Nothing to undo';
+  if (!last) return;
 
   let windowId = last.windowId;
   try {
@@ -94,12 +107,9 @@ export async function undoLastSweep() {
 
   const liveIds = new Set(tabs.map((t) => t.id));
   const restored = [];
-  let reopened = 0;
   for (const entry of last.order) {
     if (entry.closed) {
-      const tab = await chrome.tabs.create({ windowId, url: entry.url, active: false });
-      restored.push(tab.id);
-      reopened += 1;
+      restored.push((await chrome.tabs.create({ windowId, url: entry.url, active: false })).id);
     } else if (liveIds.has(entry.id)) {
       restored.push(entry.id);
     }
@@ -108,5 +118,4 @@ export async function undoLastSweep() {
   if (restored.length) await chrome.tabs.move(restored, { index: pinnedCount });
 
   await chrome.storage.local.remove('lastSweep');
-  return `Reopened ${reopened} tab${reopened === 1 ? '' : 's'} and ungrouped`;
 }

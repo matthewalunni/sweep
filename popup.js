@@ -1,28 +1,129 @@
-const sweepBtn = document.getElementById('sweep');
-const undoBtn = document.getElementById('undo');
-const result = document.getElementById('result');
+const $ = (id) => document.getElementById(id);
+const plan = $('plan');
+const sweepBtn = $('sweep');
+const undoBtn = $('undo');
+const errorBox = $('error');
+const lastBox = $('last');
 
-function show(res) {
-  result.classList.toggle('error', !res.ok);
-  result.textContent = res.ok ? res.summary : `Something went wrong: ${res.error}`;
-  undoBtn.disabled = !res.canUndo;
+let windowId;
+let busy = false;
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function ago(at) {
+  const seconds = Math.round((at - Date.now()) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  if (seconds > -60) return 'just now';
+  if (seconds > -3600) return rtf.format(Math.round(seconds / 60), 'minute');
+  if (seconds > -86400) return rtf.format(Math.round(seconds / 3600), 'hour');
+  return rtf.format(Math.round(seconds / 86400), 'day');
 }
 
-async function send(message, button) {
-  sweepBtn.disabled = undoBtn.disabled = true;
-  if (button) button.dataset.busy = 'true';
-  try {
-    show(await chrome.runtime.sendMessage(message));
-  } finally {
-    sweepBtn.disabled = false;
-    if (button) delete button.dataset.busy;
+function favicon(url) {
+  if (url && /^(https?|data):/.test(url)) {
+    const img = document.createElement('img');
+    img.className = 'favicon';
+    img.alt = '';
+    img.src = url;
+    img.addEventListener('error', () => img.replaceWith(favicon('')), { once: true });
+    return img;
+  }
+  const blank = document.createElement('span');
+  blank.className = 'favicon';
+  return blank;
+}
+
+function fillTabList(list, tabs) {
+  list.replaceChildren(
+    ...tabs.map((tab) => {
+      const li = document.createElement('li');
+      const title = document.createElement('span');
+      title.className = 'title';
+      title.textContent = tab.title;
+      li.title = `${tab.title}\n${tab.url}`;
+      li.append(favicon(tab.favIconUrl), title);
+      return li;
+    }),
+  );
+}
+
+function renderPreview(p) {
+  $('tab-count').textContent = plural(p.tabCount, 'tab');
+
+  const dupes = $('dupes');
+  const none = p.closing.length === 0;
+  dupes.classList.toggle('empty', none);
+  if (none) dupes.open = false;
+  $('dupes-label').textContent = none ? 'No duplicates' : 'Close duplicates';
+  $('dupes-count').textContent = none ? '' : p.closing.length;
+  fillTabList($('dupes-list'), p.closing);
+
+  for (const key of ['today', 'week', 'older']) {
+    $(`n-${key}`).textContent = p.buckets[key];
+    $(`row-${key}`).classList.toggle('zero', p.buckets[key] === 0);
+  }
+
+  const untouched = $('untouched');
+  untouched.hidden = p.untouched === 0;
+  untouched.textContent = `${plural(p.untouched, 'pinned or grouped tab')} ${p.untouched === 1 ? 'stays where it is' : 'stay where they are'}.`;
+
+  const nothing = none && p.grouped === 0;
+  sweepBtn.disabled = busy || nothing;
+  sweepBtn.textContent = nothing ? 'Nothing to sweep' : 'Sweep window';
+}
+
+function renderLast(last, { fresh = false } = {}) {
+  lastBox.hidden = !last;
+  if (!last) return;
+  const closed = last.closed.length;
+  $('last-text').textContent = closed
+    ? `Closed ${plural(closed, 'duplicate')}, grouped ${plural(last.grouped, 'tab')}`
+    : `Grouped ${plural(last.grouped, 'tab')}`;
+  $('last-when').textContent = ago(last.at);
+  $('last-details').hidden = closed === 0;
+  fillTabList($('last-list'), last.closed);
+  if (fresh) {
+    lastBox.classList.remove('arrived');
+    void lastBox.offsetWidth; // restart the animation
+    lastBox.classList.add('arrived');
   }
 }
 
-sweepBtn.addEventListener('click', async () => {
-  const win = await chrome.windows.getCurrent();
-  send({ type: 'sweep', windowId: win.id }, sweepBtn);
-});
-undoBtn.addEventListener('click', () => send({ type: 'undo' }, undoBtn));
+function render(res, opts) {
+  plan.setAttribute('aria-busy', 'false');
+  errorBox.hidden = res.ok;
+  if (!res.ok) {
+    errorBox.textContent = `Couldn't finish: ${res.error}. Close and reopen Sweep to see where your tabs ended up.`;
+    return;
+  }
+  renderPreview(res.preview);
+  renderLast(res.last, opts);
+}
 
-chrome.runtime.sendMessage({ type: 'status' }).then(show);
+async function send(type, button, busyLabel) {
+  busy = true;
+  const label = button.innerHTML;
+  sweepBtn.disabled = undoBtn.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  if (busyLabel) button.textContent = busyLabel;
+  try {
+    const res = await chrome.runtime.sendMessage({ type, windowId });
+    busy = false;
+    button.innerHTML = label;
+    render(res, { fresh: type === 'sweep' });
+  } catch (err) {
+    busy = false;
+    button.innerHTML = label;
+    render({ ok: false, error: String(err?.message ?? err) });
+    sweepBtn.disabled = false;
+  } finally {
+    button.removeAttribute('aria-busy');
+    undoBtn.disabled = false;
+  }
+}
+
+sweepBtn.addEventListener('click', () => send('sweep', sweepBtn, 'Sweeping…'));
+undoBtn.addEventListener('click', () => send('undo', undoBtn));
+
+windowId = (await chrome.windows.getCurrent()).id;
+render(await chrome.runtime.sendMessage({ type: 'preview', windowId }));

@@ -1,20 +1,22 @@
-import { sweepWindow, undoLastSweep, getLastSweep } from './src/sweep.js';
+import { previewWindow, sweepWindow, undoLastSweep, getLastSweep } from './src/sweep.js';
 
 // One sweep or undo at a time, whether it came from the popup or the shortcut.
 let queue = Promise.resolve();
 const serial = (fn) => (queue = queue.then(fn, fn));
 
-async function status(summary) {
-  const last = await getLastSweep();
-  return { ok: true, summary: summary ?? last?.summary ?? '', canUndo: Boolean(last) };
+// Every popup request answers with a fresh picture of the window.
+async function state(windowId) {
+  const [preview, last] = await Promise.all([previewWindow(windowId), getLastSweep()]);
+  return { ok: true, preview, last };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+  const { type, windowId } = message;
   const run = {
-    sweep: () => serial(() => sweepWindow(message.windowId)).then(status),
-    undo: () => serial(() => undoLastSweep()).then(status),
-    status: () => status(),
-  }[message.type];
+    preview: () => state(windowId),
+    sweep: () => serial(() => sweepWindow(windowId)).then(() => state(windowId)),
+    undo: () => serial(() => undoLastSweep()).then(() => state(windowId)),
+  }[type];
   if (!run) return false;
   run().then(reply, (err) => reply({ ok: false, error: String(err?.message ?? err) }));
   return true;

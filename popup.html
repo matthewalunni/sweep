@@ -2,15 +2,58 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <title>Sweep</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <h1>Sweep</h1>
-  <p class="hint">Closes duplicate tabs and folds the rest into Today, This week and Older.</p>
-  <button id="sweep" class="primary">Sweep this window</button>
-  <p id="result" class="result" role="status"></p>
-  <button id="undo" disabled>Undo last sweep</button>
-  <p class="hint small">Shortcut: <kbd>⌥</kbd><kbd>⇧</kbd><kbd>S</kbd></p>
+  <header class="top">
+    <img src="icons/icon.svg" alt="" width="20" height="20">
+    <h1>Sweep</h1>
+    <span id="tab-count" class="meta"></span>
+  </header>
+
+  <main id="plan" aria-busy="true">
+    <section class="block" aria-labelledby="dupes-label">
+      <details id="dupes">
+        <summary>
+          <span id="dupes-label">Close duplicates</span>
+          <span id="dupes-count" class="num">–</span>
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+        </summary>
+        <ul id="dupes-list" class="tab-list"></ul>
+      </details>
+    </section>
+
+    <section class="block" aria-labelledby="groups-label">
+      <h2 id="groups-label" class="visually-hidden">Groups after sweeping</h2>
+      <ul class="groups">
+        <li id="row-today"><span class="swatch today"></span>Today<span id="n-today" class="num">–</span></li>
+        <li id="row-week"><span class="swatch week"></span>This week<span id="n-week" class="num">–</span></li>
+        <li id="row-older"><span class="swatch older"></span>Older<span id="n-older" class="num">–</span></li>
+      </ul>
+      <p id="untouched" class="note" hidden></p>
+    </section>
+
+    <button id="sweep" class="primary" disabled>Sweep window</button>
+    <p id="error" class="error" role="alert" hidden></p>
+  </main>
+
+  <section id="last" class="last" aria-live="polite" hidden>
+    <div class="last-row">
+      <p><span id="last-text"></span><span id="last-when" class="meta"></span></p>
+      <button id="undo" class="quiet">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 010 8H7"/></svg>
+        Undo
+      </button>
+    </div>
+    <details id="last-details">
+      <summary>Show closed tabs<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></summary>
+      <ul id="last-list" class="tab-list"></ul>
+    </details>
+  </section>
+
+  <footer class="meta">Shortcut <kbd>⌥</kbd><kbd>⇧</kbd><kbd>S</kbd></footer>
+
   <script type="module" src="popup.js"></script>
 </body>
 </html>
