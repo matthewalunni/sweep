@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Sweep",
+  "version": "0.1.0",
+  "description": "Close duplicate tabs and fold the rest into Today, This week and Older groups.",
+  "minimum_chrome_version": "121",
+  "permissions": ["tabs", "tabGroups", "storage", "history"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Sweep tabs", "default_popup": "popup.html" },
+  "commands": {
+    "run-sweep": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Sweep the current window"
+    }
+  }
+}
