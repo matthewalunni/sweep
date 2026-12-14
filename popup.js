@@ -89,11 +89,25 @@ function renderLast(last, { fresh = false } = {}) {
   }
 }
 
+// Talk to the service worker. A missing reply usually means the popup files
+// were updated on disk but the extension itself was not reloaded.
+async function ask(type) {
+  try {
+    const res = await chrome.runtime.sendMessage({ type, windowId });
+    if (res) return res;
+  } catch {
+    // fall through
+  }
+  return { ok: false, noReply: true };
+}
+
 function render(res, opts) {
   plan.setAttribute('aria-busy', 'false');
   errorBox.hidden = res.ok;
   if (!res.ok) {
-    errorBox.textContent = `Couldn't finish: ${res.error}. Close and reopen Sweep to see where your tabs ended up.`;
+    errorBox.textContent = res.noReply
+      ? 'Sweep isn\'t responding. If you just updated it, click the reload arrow on Sweep in chrome://extensions.'
+      : `Couldn't finish: ${res.error}. Close and reopen Sweep to see where your tabs ended up.`;
     return;
   }
   renderPreview(res.preview);
@@ -106,24 +120,17 @@ async function send(type, button, busyLabel) {
   sweepBtn.disabled = undoBtn.disabled = true;
   button.setAttribute('aria-busy', 'true');
   if (busyLabel) button.textContent = busyLabel;
-  try {
-    const res = await chrome.runtime.sendMessage({ type, windowId });
-    busy = false;
-    button.innerHTML = label;
-    render(res, { fresh: type === 'sweep' });
-  } catch (err) {
-    busy = false;
-    button.innerHTML = label;
-    render({ ok: false, error: String(err?.message ?? err) });
-    sweepBtn.disabled = false;
-  } finally {
-    button.removeAttribute('aria-busy');
-    undoBtn.disabled = false;
-  }
+  const res = await ask(type);
+  busy = false;
+  button.innerHTML = label;
+  button.removeAttribute('aria-busy');
+  undoBtn.disabled = false;
+  if (!res.ok) sweepBtn.disabled = false;
+  render(res, { fresh: type === 'sweep' });
 }
 
 sweepBtn.addEventListener('click', () => send('sweep', sweepBtn, 'Sweeping…'));
 undoBtn.addEventListener('click', () => send('undo', undoBtn));
 
 windowId = (await chrome.windows.getCurrent()).id;
-render(await chrome.runtime.sendMessage({ type: 'preview', windowId }));
+render(await ask('preview'));
