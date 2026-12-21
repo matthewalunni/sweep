@@ -6,7 +6,7 @@ A Chrome extension that tidies the current window in one click:
 - **Groups everything else by when you last viewed it:** **Today** (open), **This week** and **Older** (both folded). Within each group, the pages you visit most often come first, based on Chrome history.
 - **Undo** reopens what the last sweep closed and takes the tabs back out of their groups.
 
-It never touches pinned tabs, the tab you're on, tabs playing audio, or tab groups you made yourself. Nothing leaves your machine.
+It never touches pinned tabs, the tab you're on, tabs playing audio, or tab groups you made yourself. Nothing leaves your machine: see the [privacy policy](PRIVACY.md).
 
 ## Install
 
@@ -24,5 +24,7 @@ npm run package   # builds dist/sweep-<version>.zip for the Chrome Web Store or 
 ```
 
 `npm run package` needs Node 22.2 or newer. It zips only the files the extension uses, and fails if a page, script or icon the extension refers to is missing from the zip. When you add a new top-level page, add it to `TOP_LEVEL` in `scripts/package.mjs`. Bump `version` in `manifest.json` before each store upload.
+
+Text, permission justifications and screenshots for the Chrome Web Store listing are in [`store/`](store/listing.md).
 
 `src/logic.js` decides what to close and how to group tabs, using plain data. `src/sweep.js` applies that plan through the Chrome APIs. `background.js` runs sweeps from the popup and from the keyboard shortcut.
