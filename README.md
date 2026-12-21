@@ -11,15 +11,18 @@ It never touches pinned tabs, the tab you're on, tabs playing audio, or tab grou
 ## Install
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and pick this folder.
-3. Pin Sweep to the toolbar, or press **Alt+Shift+S** (Option+Shift+S on a Mac). You can change the shortcut at `chrome://extensions/shortcuts`.
+2. Click **Load unpacked** and pick this folder (or an unzipped copy of `dist/sweep-<version>.zip`).
+3. A welcome tab opens. It shows how to pin Sweep and which keyboard shortcut it got. The usual one is **Alt+Shift+S** (Option+Shift+S on a Mac). If another extension already has that, Chrome leaves Sweep without one, and the popup offers **Set one**.
 
 Requires Chrome 121 or newer.
 
 ## Develop
 
 ```
-npm test   # unit tests for the planning logic (src/logic.js)
+npm test          # unit tests (src/logic.js, src/shortcut.js)
+npm run package   # builds dist/sweep-<version>.zip for the Chrome Web Store or a release
 ```
+
+`npm run package` needs Node 22.2 or newer. It zips only the files the extension uses, and fails if a page, script or icon the extension refers to is missing from the zip. When you add a new top-level page, add it to `TOP_LEVEL` in `scripts/package.mjs`. Bump `version` in `manifest.json` before each store upload.
 
 `src/logic.js` decides what to close and how to group tabs, using plain data. `src/sweep.js` applies that plan through the Chrome APIs. `background.js` runs sweeps from the popup and from the keyboard shortcut.
