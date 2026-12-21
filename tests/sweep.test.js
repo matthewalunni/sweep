@@ -40,6 +40,37 @@ test('the tab you are on goes in Today even if it was last activated long ago', 
   assert.deepEqual(groupTitles(), ['Today', 'Older']);
 });
 
+test('a second sweep that closes more keeps the first sweep undoable too', async () => {
+  const before = fake.urls();
+  await sweepWindow(1);
+  fake.state.tabs.push({ ...fake.state.tabs[0], id: 50, groupId: -1, url: 'https://b.com/#x', lastAccessed: now - 40 * DAY });
+  await sweepWindow(1);
+  const last = await getLastSweep(1);
+  assert.equal(last.closed.length, 2);
+  assert.equal(last.sweeps, 2);
+  await undoLastSweep(1);
+  assert.deepEqual(fake.urls().slice(0, 4), before);
+  assert.deepEqual(fake.urls().slice(4), ['https://b.com/#x']);
+});
+
+test('if closing fails, undo does not reopen pages that never closed', async () => {
+  fake.state.failOn = 'remove';
+  await assert.rejects(sweepWindow(1));
+  assert.equal(await getLastSweep(1), null);
+});
+
+test('undo carries on past a page Chrome will not reopen', async () => {
+  setup({ tabs: [
+    { url: 'file:///a.html', lastAccessed: now - DAY }, { url: 'file:///a.html', lastAccessed: now },
+    { url: 'https://d.com/', lastAccessed: now - DAY }, { url: 'https://d.com/', lastAccessed: now },
+  ] });
+  await sweepWindow(1);
+  const create = fake.chrome.tabs.create;
+  fake.chrome.tabs.create = async (p) => { if (p.url.startsWith('file:')) throw new Error('no file access'); return create(p); };
+  await undoLastSweep(1);
+  assert.deepEqual(fake.urls().sort(), ['file:///a.html', 'https://d.com/', 'https://d.com/']);
+});
+
 test('a second sweep that closes nothing keeps the first sweep undoable', async () => {
   const before = fake.urls();
   await sweepWindow(1);

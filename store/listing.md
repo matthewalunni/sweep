@@ -22,7 +22,7 @@ Too many tabs? Sweep tidies the current window in one click.
 • Closes duplicate tabs. It keeps the tab you're on, a pinned copy, or a copy in one of your own groups; otherwise, the copy you looked at most recently. Pages that differ only by a #anchor count as duplicates. Addresses whose # part contains a slash (like #inbox/…) are treated as different pages.
 • Groups everything else by when you last viewed it: Today (left open), This week and Older (both folded away). Within each group, the pages you visit most often come first.
 • Shows you what it will do before you sweep: how many duplicates it will close, and how many tabs land in each group.
-• Undo reopens what the last sweep closed and takes the tabs back out of their groups.
+• Undo reopens what your sweeps of the window closed and takes the tabs back out of their groups.
 
 Sweep never closes the tab you're on or tabs playing audio, and never moves pinned tabs or tabs in groups you made yourself. (It knows its own groups by name, so a group of yours called Today, This week or Older counts as one of Sweep's.)
 

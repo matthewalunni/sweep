@@ -81,6 +81,8 @@ function renderLast(last, { fresh = false } = {}) {
   $('last-text').textContent = closed
     ? `Closed ${plural(closed, 'duplicate')}, grouped ${plural(last.grouped, 'tab')}`
     : `Grouped ${plural(last.grouped, 'tab')}`;
+  // Undo covers every sweep since the last one, so say when that's several.
+  if (last.sweeps > 1) $('last-text').textContent += ` over ${last.sweeps} sweeps`;
   $('last-when').textContent = ago(last.at);
   $('last-details').hidden = closed === 0;
   fillTabList($('last-list'), last.closed);

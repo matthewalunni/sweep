@@ -69,29 +69,48 @@ export async function sweepWindow(windowId) {
   if (win.type !== 'normal') throw new Error('Sweep only works in normal browser windows');
 
   const { tabs, sweepGroupIds, plan } = await readWindow(windowId);
-  const closedIds = new Set(plan.close);
+  // Tabs can close while history is read; only plan to close ones still open.
+  const toClose = await stillOpen(windowId, plan.close);
+  const closedIds = new Set(toClose);
   const ordered = BUCKETS.flatMap((b) => plan.buckets[b.key]);
 
-  // Save what Undo needs before changing anything, so a failure part way
-  // through still leaves a way back. A sweep that closes nothing keeps the
-  // earlier record's closed tabs and order, so sweeping twice doesn't lose them.
+  // The original order of the tabs Sweep may move (unpinned, not in the
+  // user's own groups), and which of them this sweep closes.
+  const order = tabs
+    .filter((t) => !t.pinned && (t.groupId === -1 || sweepGroupIds.has(t.groupId)))
+    .map((t) => ({ id: t.id, url: t.url, closed: closedIds.has(t.id) }));
+  const closed = tabs.filter((t) => closedIds.has(t.id)).map(brief);
+
+  // Every sweep adds to the window's record, so Undo takes the window back to
+  // how it was before the first sweep since the last Undo. It is saved before
+  // anything changes, so a failure part way through still leaves a way back.
   const previous = await getLastSweep(windowId);
-  const record = previous && closedIds.size === 0
-    ? { ...previous, groupIds: [], grouped: ordered.length, at: Date.now() }
-    : {
-        windowId,
-        // The original order of the tabs Sweep may move (unpinned, not in the user's own groups).
-        order: tabs
-          .filter((t) => !t.pinned && (t.groupId === -1 || sweepGroupIds.has(t.groupId)))
-          .map((t) => ({ id: t.id, url: t.url, closed: closedIds.has(t.id) })),
-        closed: tabs.filter((t) => closedIds.has(t.id)).map(brief),
-        groupIds: [],
-        grouped: ordered.length,
-        at: Date.now(),
-      };
+  const known = new Set(previous?.order.map((e) => e.id));
+  const record = {
+    windowId,
+    order: previous
+      ? [
+          ...previous.order.map((e) => (closedIds.has(e.id) ? { ...e, closed: true } : e)),
+          ...order.filter((e) => !known.has(e.id)),
+        ]
+      : order,
+    closed: [...(previous?.closed ?? []), ...closed],
+    sweeps: previous ? (previous.sweeps ?? 1) + 1 : 1,
+    groupIds: [],
+    grouped: ordered.length,
+    at: Date.now(),
+  };
   await saveRecord(record);
 
-  if (plan.close.length) await chrome.tabs.remove(plan.close);
+  if (toClose.length) {
+    try {
+      await chrome.tabs.remove(toClose);
+    } catch (err) {
+      // Nothing was closed: Undo must not reopen these pages.
+      await (previous ? saveRecord(previous) : forgetWindow(windowId));
+      throw err;
+    }
+  }
 
   const inOldGroups = tabs.filter((t) => sweepGroupIds.has(t.groupId) && !closedIds.has(t.id)).map((t) => t.id);
   const toUngroup = await stillOpen(windowId, inOldGroups);
@@ -135,7 +154,13 @@ export async function undoLastSweep(windowId) {
   const restored = [];
   for (const entry of last.order) {
     if (entry.closed) {
-      restored.push((await chrome.tabs.create({ windowId, url: entry.url, active: false })).id);
+      // A page Chrome won't reopen (a file:// page without file access, say)
+      // mustn't stop the rest.
+      try {
+        restored.push((await chrome.tabs.create({ windowId, url: entry.url, active: false })).id);
+      } catch (err) {
+        console.warn('Sweep could not reopen', entry.url, err);
+      }
     } else if (movable.has(entry.id)) {
       restored.push(entry.id);
     }
