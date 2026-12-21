@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome to Sweep</title>
+  <link rel="icon" href="icons/icon-32.png">
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <main class="welcome">
+    <header class="top">
+      <img src="icons/icon-48.png" alt="" width="40" height="40">
+      <h1>Sweep is ready</h1>
+    </header>
+    <p class="lede">One click closes duplicate tabs and folds the rest into <span class="chip today">Today</span>, <span class="chip week">This week</span> and <span class="chip older">Older</span> groups.</p>
+
+    <ol class="steps">
+      <li>
+        <h2>Pin it to your toolbar</h2>
+        <p>Click the puzzle-piece icon at the top right of Chrome, then the pin next to Sweep. Its button shows what a sweep will do before you run it.</p>
+      </li>
+      <li id="step-shortcut">
+        <h2>Or use the keyboard</h2>
+        <p id="shortcut-on" hidden>Press <span id="shortcut-keys"></span> to sweep the current window straight away.</p>
+        <p id="shortcut-off" hidden>Another extension already uses Sweep's usual shortcut, so Chrome didn't give it one. Pick a shortcut you like.</p>
+        <button id="shortcut-set" class="quiet">Change shortcut</button>
+      </li>
+      <li>
+        <h2>Undo is one click away</h2>
+        <p>Open Sweep after a sweep to reopen the tabs it closed and take the rest out of their groups. It never touches pinned tabs, the tab you're on, tabs playing audio, or groups you made yourself.</p>
+      </li>
+    </ol>
+
+    <p class="meta">Sweep works entirely on your computer. Nothing leaves your machine.</p>
+  </main>
+
+  <script type="module" src="welcome.js"></script>
+</body>
+</html>

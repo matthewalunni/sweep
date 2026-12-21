@@ -27,3 +27,10 @@ chrome.commands.onCommand.addListener(async (command) => {
   const win = await chrome.windows.getLastFocused();
   serial(() => sweepWindow(win.id)).catch((err) => console.error('Sweep failed', err));
 });
+
+// First install: show what Sweep does, how to pin it, and which shortcut it got.
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === chrome.runtime.OnInstalledReason.INSTALL) {
+    chrome.tabs.create({ url: 'welcome.html' });
+  }
+});

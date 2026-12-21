@@ -152,6 +152,14 @@ button:disabled { cursor: default; }
 .last .tab-list { padding: 4px 0 0; }
 
 footer { margin-top: 12px; }
+.shortcut { display: flex; align-items: center; gap: 6px; }
+.shortcut #shortcut-keys { display: inline-flex; gap: 2px; }
+.link {
+  margin-left: auto; padding: 2px 4px;
+  background: none; color: var(--accent);
+  font-size: 12px; font-weight: 550;
+}
+.link:hover { text-decoration: underline; }
 kbd {
   display: inline-block; min-width: 18px; padding: 0 4px;
   font: 11px/16px system-ui, sans-serif; text-align: center;

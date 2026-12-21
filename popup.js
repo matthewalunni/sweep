@@ -1,3 +1,5 @@
+import { sweepShortcut, renderShortcut, openShortcutSettings } from './src/shortcut.js';
+
 const $ = (id) => document.getElementById(id);
 const plan = $('plan');
 const sweepBtn = $('sweep');
@@ -131,6 +133,18 @@ async function send(type, button, busyLabel) {
 
 sweepBtn.addEventListener('click', () => send('sweep', sweepBtn, 'Sweeping…'));
 undoBtn.addEventListener('click', () => send('undo', undoBtn));
+
+// Chrome leaves the shortcut unset if another extension already took it.
+async function showShortcut() {
+  const set = renderShortcut($('shortcut-keys'), await sweepShortcut());
+  $('shortcut-label').textContent = set ? 'Shortcut' : 'No keyboard shortcut';
+  $('shortcut-set').textContent = set ? 'Change' : 'Set one';
+}
+$('shortcut-set').addEventListener('click', () => {
+  openShortcutSettings();
+  window.close();
+});
+showShortcut();
 
 windowId = (await chrome.windows.getCurrent()).id;
 render(await ask('preview'));
