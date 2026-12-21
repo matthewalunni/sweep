@@ -67,7 +67,8 @@ export function planSweep(tabs, { now, visitCounts, sweepGroupIds }) {
   const groupable = survivors
     .filter((tab) => !tab.pinned && !inUserGroup(tab))
     .sort((a, b) => visits(b) - visits(a) || recency(b) - recency(a));
-  for (const tab of groupable) buckets[bucketFor(tab.lastAccessed, now)].push(tab.id);
+  // The tab you're on always goes in Today: a folded group would hide it.
+  for (const tab of groupable) buckets[tab.active ? 'today' : bucketFor(tab.lastAccessed, now)].push(tab.id);
 
   return { close: close.map((tab) => tab.id), buckets };
 }

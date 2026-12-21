@@ -44,78 +44,103 @@ export async function previewWindow(windowId) {
   };
 }
 
-export async function sweepWindow(windowId) {
-  const { tabs, sweepGroupIds, plan } = await readWindow(windowId);
+// Undo records: one per window, in chrome.storage.session. That storage lives
+// in memory only, so nothing (Incognito tabs included) is written to disk, and
+// it is cleared when Chrome quits, which is right because tab and window ids
+// don't survive a restart.
+const recordKey = (windowId) => `sweep:${windowId}`;
+const saveRecord = (record) => chrome.storage.session.set({ [recordKey(record.windowId)]: record });
+export const forgetWindow = (windowId) => chrome.storage.session.remove(recordKey(windowId));
 
-  // Remember enough to undo: closed pages and the original order of the
-  // tabs Sweep is allowed to move (unpinned, not in the user's own groups).
+export async function getLastSweep(windowId) {
+  const key = recordKey(windowId);
+  return (await chrome.storage.session.get(key))[key] ?? null;
+}
+
+// The ids from `ids` that are still open in the window. Tabs can close while
+// a sweep runs, and Chrome rejects a whole call if one id is gone.
+async function stillOpen(windowId, ids) {
+  const open = new Set((await chrome.tabs.query({ windowId })).map((t) => t.id));
+  return ids.filter((id) => open.has(id));
+}
+
+export async function sweepWindow(windowId) {
+  const win = await chrome.windows.get(windowId);
+  if (win.type !== 'normal') throw new Error('Sweep only works in normal browser windows');
+
+  const { tabs, sweepGroupIds, plan } = await readWindow(windowId);
   const closedIds = new Set(plan.close);
-  const movable = tabs.filter((t) => !t.pinned && (t.groupId === -1 || sweepGroupIds.has(t.groupId)));
-  const order = movable.map((t) => ({ id: t.id, url: t.url, closed: closedIds.has(t.id) }));
-  const closed = tabs.filter((t) => closedIds.has(t.id)).map(brief);
+  const ordered = BUCKETS.flatMap((b) => plan.buckets[b.key]);
+
+  // Save what Undo needs before changing anything, so a failure part way
+  // through still leaves a way back. A sweep that closes nothing keeps the
+  // earlier record's closed tabs and order, so sweeping twice doesn't lose them.
+  const previous = await getLastSweep(windowId);
+  const record = previous && closedIds.size === 0
+    ? { ...previous, groupIds: [], grouped: ordered.length, at: Date.now() }
+    : {
+        windowId,
+        // The original order of the tabs Sweep may move (unpinned, not in the user's own groups).
+        order: tabs
+          .filter((t) => !t.pinned && (t.groupId === -1 || sweepGroupIds.has(t.groupId)))
+          .map((t) => ({ id: t.id, url: t.url, closed: closedIds.has(t.id) })),
+        closed: tabs.filter((t) => closedIds.has(t.id)).map(brief),
+        groupIds: [],
+        grouped: ordered.length,
+        at: Date.now(),
+      };
+  await saveRecord(record);
 
   if (plan.close.length) await chrome.tabs.remove(plan.close);
 
-  const survivorsInSweepGroups = tabs
-    .filter((t) => sweepGroupIds.has(t.groupId) && !closedIds.has(t.id))
-    .map((t) => t.id);
-  if (survivorsInSweepGroups.length) await chrome.tabs.ungroup(survivorsInSweepGroups);
+  const inOldGroups = tabs.filter((t) => sweepGroupIds.has(t.groupId) && !closedIds.has(t.id)).map((t) => t.id);
+  const toUngroup = await stillOpen(windowId, inOldGroups);
+  if (toUngroup.length) await chrome.tabs.ungroup(toUngroup);
 
-  const ordered = BUCKETS.flatMap((b) => plan.buckets[b.key]);
+  const toMove = await stillOpen(windowId, ordered);
   const pinnedCount = tabs.filter((t) => t.pinned).length;
-  if (ordered.length) await chrome.tabs.move(ordered, { index: pinnedCount });
+  if (toMove.length) await chrome.tabs.move(toMove, { index: pinnedCount });
 
   for (const bucket of BUCKETS) {
-    const tabIds = plan.buckets[bucket.key];
+    const tabIds = await stillOpen(windowId, plan.buckets[bucket.key]);
     if (!tabIds.length) continue;
     const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId } });
+    record.groupIds.push(groupId);
+    await saveRecord(record);
     await chrome.tabGroups.update(groupId, {
       title: bucket.title,
       color: bucket.color,
       collapsed: bucket.collapsed,
     });
   }
-
-  await chrome.storage.local.set({
-    lastSweep: { windowId, order, closed, grouped: ordered.length, at: Date.now() },
-  });
 }
 
-export async function getLastSweep() {
-  const last = (await chrome.storage.local.get('lastSweep')).lastSweep;
-  return last?.closed ? last : null; // ignore records saved by v0.1
-}
-
-export async function undoLastSweep() {
-  const last = await getLastSweep();
+export async function undoLastSweep(windowId) {
+  const last = await getLastSweep(windowId);
   if (!last) return;
+  // Forget the record first: if reopening fails part way, a retry must not
+  // open the same pages twice.
+  await forgetWindow(windowId);
 
-  let windowId = last.windowId;
-  try {
-    await chrome.windows.get(windowId);
-  } catch {
-    windowId = (await chrome.windows.getLastFocused()).id;
-  }
+  const tabs = await chrome.tabs.query({ windowId });
+  const ours = new Set(last.groupIds);
+  const inOurGroups = tabs.filter((t) => ours.has(t.groupId)).map((t) => t.id);
+  if (inOurGroups.length) await chrome.tabs.ungroup(inOurGroups);
 
-  const [tabs, groups] = await Promise.all([
-    chrome.tabs.query({ windowId }),
-    chrome.tabGroups.query({ windowId }),
-  ]);
-  const sweepGroupIds = new Set(groups.filter((g) => SWEEP_TITLES.has(g.title)).map((g) => g.id));
-  const inSweepGroups = tabs.filter((t) => sweepGroupIds.has(t.groupId)).map((t) => t.id);
-  if (inSweepGroups.length) await chrome.tabs.ungroup(inSweepGroups);
-
-  const liveIds = new Set(tabs.map((t) => t.id));
+  // Put back tabs that are still where Sweep left them. Leave alone any the
+  // user has since pinned or moved into a group of their own.
+  const movable = new Set(
+    tabs.filter((t) => !t.pinned && (t.groupId === -1 || ours.has(t.groupId))).map((t) => t.id),
+  );
   const restored = [];
   for (const entry of last.order) {
     if (entry.closed) {
       restored.push((await chrome.tabs.create({ windowId, url: entry.url, active: false })).id);
-    } else if (liveIds.has(entry.id)) {
+    } else if (movable.has(entry.id)) {
       restored.push(entry.id);
     }
   }
   const pinnedCount = tabs.filter((t) => t.pinned).length;
-  if (restored.length) await chrome.tabs.move(restored, { index: pinnedCount });
-
-  await chrome.storage.local.remove('lastSweep');
+  const toMove = await stillOpen(windowId, restored);
+  if (toMove.length) await chrome.tabs.move(toMove, { index: pinnedCount });
 }

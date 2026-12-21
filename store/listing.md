@@ -54,7 +54,7 @@ Small and marquee promo tiles are optional, so they're left out for now.
 |---|---|
 | `tabs` | Sweep reads the address, title and last-viewed time of each tab in the current window to find duplicates and decide which group each tab belongs in, shows them in its preview, closes the duplicates, and reopens them on Undo. |
 | `tabGroups` | Sweep creates and folds its Today, This week and Older groups, reads group names to recognise its groups from an earlier sweep so it can take their tabs out and rebuild them, leaves the user's other groups alone, and removes its groups on Undo. |
-| `storage` | Sweep saves a record of the most recent sweep on the user's computer (`chrome.storage.local`) so Undo can reopen closed tabs and restore the original order. Only one record is kept, and Undo deletes it. |
+| `storage` | Sweep keeps a record of each window's most recent sweep in memory (`chrome.storage.session`, never written to disk) so Undo can reopen closed tabs and restore the original order. Undo, closing the window, or quitting Chrome deletes it. |
 | `history` | When the popup opens or a sweep runs, Sweep calls `chrome.history.getVisits` for the address of each tab in the current window and uses only the number of visits, to put the most visited pages first within each group. It doesn't keep the visit records or query any other history. No narrower permission gives visit counts. |
 
 **Remote code:** No, I am not using remote code. All code is in the package.
