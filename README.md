@@ -11,7 +11,7 @@ It never touches pinned tabs, the tab you're on, tabs playing audio, or tab grou
 ## Install
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and pick this folder (or an unzipped copy of `dist/sweep-<version>.zip`).
+2. Click **Load unpacked** and pick this folder. To try exactly what ships, run `npm run package` and load an unzipped copy of `dist/sweep-<version>.zip` instead.
 3. A welcome tab opens. It shows how to pin Sweep and which keyboard shortcut it got. The usual one is **Alt+Shift+S** (Option+Shift+S on a Mac). If another extension already has that, Chrome leaves Sweep without one, and the popup offers **Set one**.
 
 Requires Chrome 121 or newer.
