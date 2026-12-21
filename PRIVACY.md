@@ -12,7 +12,7 @@ Sweep is a Chrome extension that closes duplicate tabs and groups the rest of a 
 
 ## What Sweep stores
 
-After a sweep, Sweep keeps a record of it in Chrome's in-memory extension storage, so that **Undo** can reopen what it closed. It's never written to disk, Incognito windows included. The record holds the addresses of the tabs Sweep could move in that window (not pinned tabs or tabs in your own groups), the title, address and icon address of each tab it closed, the IDs of the window and of the groups it made, how many tabs it grouped, and the time of the sweep. Each window has at most one record. Undo deletes it, closing the window deletes it, and quitting Chrome or removing Sweep clears them all.
+After a sweep, Sweep keeps a record of it in Chrome's in-memory extension storage, so that **Undo** can reopen what it closed. It's never written to disk, Incognito windows included. The record holds the addresses of the tabs Sweep could move in that window (not pinned tabs or tabs in your own groups), the title, address and icon address of each tab it closed, the IDs of the window and of the groups it made, how many tabs it grouped, and the time of the sweep. Each window has at most one record, which builds up over repeated sweeps until you Undo. Undo deletes it, closing the window deletes it, and quitting Chrome or removing Sweep clears them all.
 
 ## What Sweep sends
 

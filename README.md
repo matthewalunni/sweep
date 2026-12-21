@@ -4,7 +4,7 @@ A Chrome extension that tidies the current window in one click:
 
 - **Closes duplicate tabs.** It keeps the tab you're on, a pinned copy, or a copy in one of your own groups; otherwise, the copy you looked at most recently. Pages that differ only by a `#anchor` count as duplicates. Addresses whose `#` part contains a slash, like Gmail's `#inbox/…`, are treated as different pages.
 - **Groups everything else by when you last viewed it:** **Today** (open), **This week** and **Older** (both folded). Within each group, the pages you visit most often come first, based on Chrome history.
-- **Undo** reopens what the last sweep in that window closed and takes the tabs back out of their groups. Undo lasts until you close the window or quit Chrome.
+- **Undo** puts the window back how it was before you started sweeping it: it reopens what the sweeps since the last Undo closed and takes the tabs back out of their groups. Undo lasts until you close the window or quit Chrome.
 
 It never closes the tab you're on or tabs playing audio, and never moves pinned tabs or tabs in groups you made yourself. (It knows its own groups by name, so a group of yours called Today, This week or Older counts as one of Sweep's.) Nothing leaves your machine: see the [privacy policy](PRIVACY.md).
 
