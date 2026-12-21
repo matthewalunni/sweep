@@ -6,7 +6,7 @@ Text and answers for the Developer Dashboard, ready to paste. Upload the zip fro
 
 **Name:** Sweep
 
-**Summary** (132 characters at most):
+**Summary** (132 characters at most). The dashboard takes this from `description` in `manifest.json`, which already holds this text:
 
 > Close duplicate tabs and fold the rest into Today, This week and Older groups, in one click. Undo anytime.
 
@@ -19,14 +19,14 @@ Text and answers for the Developer Dashboard, ready to paste. Upload the zip fro
 ```
 Too many tabs? Sweep tidies the current window in one click.
 
-• Closes duplicate tabs. It keeps the copy you looked at most recently. Pages that differ only by a #anchor count as duplicates; app routes like Gmail's #inbox/… are treated as different pages.
+• Closes duplicate tabs. It keeps the tab you're on, a pinned copy, or a copy in one of your own groups; otherwise, the copy you looked at most recently. Pages that differ only by a #anchor count as duplicates. Addresses whose # part contains a slash (like #inbox/…) are treated as different pages.
 • Groups everything else by when you last viewed it: Today (left open), This week and Older (both folded away). Within each group, the pages you visit most often come first.
 • Shows you what it will do before you sweep: how many duplicates it will close, and how many tabs land in each group.
 • Undo reopens what the last sweep closed and takes the tabs back out of their groups.
 
-Sweep never touches pinned tabs, the tab you're on, tabs playing audio, or tab groups you made yourself.
+Sweep never closes the tab you're on or tabs playing audio, and never moves pinned tabs or tabs in groups you made yourself. (It knows its own groups by name, so a group of yours called Today, This week or Older counts as one of Sweep's.)
 
-Run it from the toolbar button or with a keyboard shortcut: Alt+Shift+S (Option+Shift+S on a Mac). You can change the shortcut at chrome://extensions/shortcuts.
+Run it from the toolbar button or with a keyboard shortcut (Alt+Shift+S by default, Option+Shift+S on a Mac). You can change the shortcut at chrome://extensions/shortcuts.
 
 Private by design: Sweep has no server and no analytics. Your tabs and history never leave your computer.
 
@@ -53,9 +53,9 @@ Small and marquee promo tiles are optional, so they're left out for now.
 | Permission | Justification |
 |---|---|
 | `tabs` | Sweep reads the address, title and last-viewed time of each tab in the current window to find duplicates and decide which group each tab belongs in, shows them in its preview, closes the duplicates, and reopens them on Undo. |
-| `tabGroups` | Sweep creates and folds its Today, This week and Older groups, recognises them on the next sweep so it can reuse them, leaves groups the user made alone, and removes its groups on Undo. |
+| `tabGroups` | Sweep creates and folds its Today, This week and Older groups, reads group names to recognise its groups from an earlier sweep so it can take their tabs out and rebuild them, leaves the user's other groups alone, and removes its groups on Undo. |
 | `storage` | Sweep saves a record of the most recent sweep on the user's computer (`chrome.storage.local`) so Undo can reopen closed tabs and restore the original order. Only one record is kept, and Undo deletes it. |
-| `history` | Sweep calls `chrome.history.getVisits` for each open tab's address to count how often the user visits it, and puts the most visited pages first within each group. It reads nothing else from history. No narrower permission gives visit counts. |
+| `history` | When the popup opens or a sweep runs, Sweep calls `chrome.history.getVisits` for the address of each tab in the current window and uses only the number of visits, to put the most visited pages first within each group. It doesn't keep the visit records or query any other history. No narrower permission gives visit counts. |
 
 **Remote code:** No, I am not using remote code. All code is in the package.
 
