@@ -140,10 +140,8 @@ async function showShortcut() {
   $('shortcut-label').textContent = set ? 'Shortcut' : 'No keyboard shortcut';
   $('shortcut-set').textContent = set ? 'Change' : 'Set one';
 }
-$('shortcut-set').addEventListener('click', () => {
-  openShortcutSettings();
-  window.close();
-});
+// Opening the tab focuses it, which closes the popup on its own.
+$('shortcut-set').addEventListener('click', openShortcutSettings);
 showShortcut();
 
 windowId = (await chrome.windows.getCurrent()).id;
