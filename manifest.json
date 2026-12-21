@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sweep",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Close duplicate tabs and fold the rest into Today, This week and Older groups, in one click. Undo anytime.",
   "minimum_chrome_version": "121",
   "permissions": [

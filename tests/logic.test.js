@@ -100,3 +100,9 @@ test('BUCKETS titles', () => {
   assert.deepEqual(BUCKETS.map((b) => b.title), ['Today', 'This week', 'Older']);
   assert.deepEqual(BUCKETS.map((b) => b.collapsed), [false, true, true]);
 });
+
+test('planSweep puts the active tab in Today however long ago it was activated', () => {
+  const now = Date.now();
+  const plan = planSweep([tab(1, 'https://a.com/', { active: true, lastAccessed: now - 30 * 864e5 })], opts({ now }));
+  assert.deepEqual(plan.buckets, { today: [1], week: [], older: [] });
+});
